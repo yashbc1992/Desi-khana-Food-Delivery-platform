@@ -1,0 +1,149 @@
+version: "3.8"
+
+# ─────────────────────────────────────────────
+#  Desi Khana — Local Dev Stack
+#  SQS replaced by Redis pub/sub
+#  Secrets Manager replaced by .env
+# ─────────────────────────────────────────────
+
+services:
+
+  # ── Infrastructure ──────────────────────────
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: dk-postgres
+    environment:
+      POSTGRES_USER: desikhana
+      POSTGRES_PASSWORD: desikhana123
+      POSTGRES_DB: desikhana
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U desikhana"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: dk-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Application Services ─────────────────────
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: dk-api-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      SERVICE_PORT: "8000"
+      JWT_SECRET: ${JWT_SECRET:-desi-khana-local-secret}
+      REDIS_URL: redis://redis:6379
+      ORDER_SERVICE_URL: http://order-service:8001
+      PAYMENT_SERVICE_URL: http://payment-service:8002
+      NOTIFICATION_SERVICE_URL: http://notification-service:8003
+      DELIVERY_SERVICE_URL: http://delivery-service:8004
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/api-gateway:/app
+    restart: unless-stopped
+
+  order-service:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+    container_name: dk-order-service
+    ports:
+      - "8001:8001"
+    environment:
+      SERVICE_PORT: "8001"
+      DATABASE_URL: postgresql://desikhana:desikhana123@postgres:5432/orders_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-desi-khana-local-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/order-service:/app
+    restart: unless-stopped
+
+  payment-service:
+    build:
+      context: ./services/payment-service
+      dockerfile: Dockerfile
+    container_name: dk-payment-service
+    ports:
+      - "8002:8002"
+    environment:
+      SERVICE_PORT: "8002"
+      DATABASE_URL: postgresql://desikhana:desikhana123@postgres:5432/payments_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-desi-khana-local-secret}
+      ORDER_SERVICE_URL: http://order-service:8001
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/payment-service:/app
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    container_name: dk-notification-service
+    ports:
+      - "8003:8003"
+    environment:
+      SERVICE_PORT: "8003"
+      DATABASE_URL: postgresql://desikhana:desikhana123@postgres:5432/notifications_db
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/notification-service:/app
+    restart: unless-stopped
+
+  delivery-service:
+    build:
+      context: ./services/delivery-service
+      dockerfile: Dockerfile
+    container_name: dk-delivery-service
+    ports:
+      - "8004:8004"
+    environment:
+      SERVICE_PORT: "8004"
+      DATABASE_URL: postgresql://desikhana:desikhana123@postgres:5432/deliveries_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-desi-khana-local-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./services/delivery-service:/app
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
