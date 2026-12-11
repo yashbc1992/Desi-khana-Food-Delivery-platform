@@ -91,8 +91,8 @@ Stack: Python, FastAPI, SQLAlchemy, PostgreSQL 15, Redis 7, Docker Compose.
 **You need:** Docker Desktop (Windows or Mac) or Docker with the Compose plugin (Linux). Nothing else.
 
 ```bash
-git clone https://github.com/yashbc1992/desi-khana-platform.git
-cd desi-khana-platform
+git clone https://github.com/yashbc1992/Desi-khana-Food-Delivery-platform.git
+cd Desi-khana-Food-Delivery-platform
 docker compose up --build
 ```
 
@@ -326,7 +326,7 @@ What will change for production:
 ## Project structure
 
 ```
-desi-khana-platform/
+Desi-khana-Food-Delivery-platform/
   docker-compose.yml        all containers and how they connect
   Makefile                  shortcuts (needs make; not on Windows by default)
   .env.example              safe template for settings (copy to .env)
